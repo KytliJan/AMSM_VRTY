@@ -1,0 +1,82 @@
+
+# =====================================
+# Python
+# =====================================
+
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environment
+.venv/
+venv/
+env/
+ENV/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# =====================================
+# IDE – VS Code
+# =====================================
+
+.vscode/
+.idea/
+
+# =====================================
+# Data
+# =====================================
+
+# Velké vstupní dataset soubory
+data/*.pkl
+data/*.pickle
+data/*.npy
+data/*.npz
+data/*.csv
+
+# =====================================
+# Machine Learning – PyTorch
+# =====================================
+
+# Natrénované modely
+models/
+*.pth
+*.pt
+*.ckpt
+*.onnx
+
+# =====================================
+# Výsledky a experimenty
+# =====================================
+
+results/
+runs/
+logs/
+lightning_logs/
+tensorboard/
+
+# =====================================
+# Jupyter Notebook
+# =====================================
+
+.ipynb_checkpoints/
+
+# =====================================
+# Systémové soubory
+# =====================================
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# =====================================
+# Dočasné soubory
+# =====================================
+
+*.tmp
+*.bak
+*.log
