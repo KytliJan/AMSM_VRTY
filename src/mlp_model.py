@@ -51,6 +51,7 @@ def train_model(
     train_labels,
     val_features,
     val_labels,
+    input_size=56,
     epochs=100,
     batch_size=128,
     learning_rate=0.001,
@@ -99,7 +100,7 @@ def train_model(
     )
 
     # Vytvoření modelu
-    model = MLPClassifier().to(device)
+    model = MLPClassifier(input_size=input_size).to(device)
 
     criterion = nn.CrossEntropyLoss()
 

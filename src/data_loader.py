@@ -23,10 +23,10 @@ def split_dataset(labels, random_state=42):
 
     indices = np.arange(len(labels))
 
-    # 70 % trénovací data
+    # 80 % trénovací data
     train_idx, temp_idx = train_test_split(
         indices,
-        test_size=0.30,
+        test_size=0.40,
         stratify=labels,
         random_state=random_state
     )

@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-
+from pathlib import Path
 from scipy.stats import skew, kurtosis
 
 
@@ -132,6 +132,60 @@ def extract_signal_features(data):
     return features
 
 
+def extract_segmented_features(data, number_of_segments=6):
+    """
+    Rozdělí každý signál na šest časových úseků.
+    Z každého úseku vypočítá čtyři příznaky.
+
+    Vstup: (N, 4, 6000)
+    Výstup: (N, 96)
+    """
+
+    number_of_samples, number_of_channels, signal_length = data.shape
+
+    if signal_length % number_of_segments != 0:
+        raise ValueError("Délka signálu není dělitelná počtem úseků.")
+
+    segment_length = signal_length // number_of_segments
+
+    features = np.zeros(
+        (number_of_samples, number_of_channels *
+         number_of_segments * 4),
+        dtype=np.float32
+    )
+
+    for i in range(number_of_samples):
+        for ch in range(number_of_channels):
+            for segment_idx in range(number_of_segments):
+
+                start = segment_idx * segment_length
+                end = start + segment_length
+
+                signal = np.asarray(
+                    data[i, ch, start:end],
+                    dtype=np.float64
+                )
+
+                # Výpočet čtyř příznaků
+                rms = np.sqrt(np.mean(signal ** 2))
+                std = np.std(signal)
+                max_abs = np.max(np.abs(signal))
+                peak_to_peak = np.ptp(signal)
+
+                values = [rms, std, max_abs, peak_to_peak]
+
+                feature_start = (
+                    ch * number_of_segments * 4
+                    + segment_idx * 4
+                )
+
+                features[
+                    i, feature_start:feature_start + 4
+                ] = values
+
+    return features
+
+
 def create_feature_dataframe(features, labels):
 
     columns = [
@@ -197,3 +251,185 @@ def plot_feature_distributions(df):
         fig.suptitle(f"Porovnání příznaku: {feature}")
         plt.tight_layout()
         plt.show()
+
+
+SAMPLING_FREQUENCY = 3_125_000  # Hz
+
+
+def diagnose_channels(data):
+    """
+    Diagnostika kvality surových signálů.
+    Každý senzor je vyhodnocován samostatně.
+
+    data: (počet vzorků, 4 kanály, délka signálu)
+    """
+
+    results = []
+
+    for ch in range(data.shape[1]):
+
+        signals = np.asarray(data[:, ch, :], dtype=np.float64)
+
+        finite_mask = np.isfinite(signals)
+        invalid_records = np.any(~finite_mask, axis=1)
+
+        # Neplatné hodnoty nahradíme NaN pouze pro výpočet statistik.
+        clean_signals = np.where(finite_mask, signals, np.nan)
+
+        rms = np.sqrt(np.nanmean(clean_signals ** 2, axis=1))
+        std = np.nanstd(clean_signals, axis=1)
+        max_abs = np.nanmax(np.abs(clean_signals), axis=1)
+
+        zero_records = np.all(
+            np.nan_to_num(clean_signals) == 0,
+            axis=1
+        )
+
+        # Robustní detekce odlehlých RMS hodnot pomocí MAD.
+        median_rms = np.nanmedian(rms)
+        mad_rms = np.nanmedian(np.abs(rms - median_rms))
+
+        if mad_rms > 0:
+            robust_z = (
+                0.6745 * (rms - median_rms) / mad_rms
+            )
+            outliers = np.abs(robust_z) > 3.5
+        else:
+            outliers = np.zeros(len(rms), dtype=bool)
+
+        results.append({
+            "channel": f"AE{ch + 1}",
+            "invalid_records": int(np.sum(invalid_records)),
+            "zero_records": int(np.sum(zero_records)),
+            "outlier_records_RMS": int(np.sum(outliers)),
+            "RMS_median": np.nanmedian(rms),
+            "RMS_std": np.nanstd(rms),
+            "STD_median": np.nanmedian(std),
+            "max_abs_median": np.nanmedian(max_abs),
+            "max_abs_max": np.nanmax(max_abs),
+            "RMS_min": np.nanmin(rms),
+            "RMS_max": np.nanmax(rms)
+        })
+
+    df = pd.DataFrame(results)
+
+    print("\nDIAGNOSTIKA JEDNOTLIVÝCH KANÁLŮ")
+    print(df.to_string(index=False))
+
+    return df
+
+
+def plot_channel_diagnostics(data, labels, output_dir="graphs/diagnostika"):
+    """
+    Vykreslí časové průběhy a průměrná frekvenční spektra
+    pro každý kanál a každou třídu.
+    """
+
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    number_of_channels = data.shape[1]
+    classes = np.unique(labels)
+
+    # Časová osa v milisekundách.
+    signal_length = data.shape[2]
+
+    time = (
+        np.arange(signal_length) /
+        SAMPLING_FREQUENCY * 1000
+    )
+
+    # Frekvenční osa v Hz.
+    frequencies = np.fft.rfftfreq(
+        signal_length,
+        d=1 / SAMPLING_FREQUENCY
+    )
+
+    for ch in range(number_of_channels):
+
+        fig, axes = plt.subplots(
+            5, 2,
+            figsize=(14, 16)
+        )
+
+        fig.suptitle(
+            f"Diagnostika kanálu AE{ch + 1}",
+            fontsize=15
+        )
+
+        for row, class_id in enumerate(classes):
+
+            class_indices = np.where(labels == class_id)[0]
+
+            # Vybereme první vzorek dané třídy.
+            signal = np.asarray(
+                data[class_indices[0], ch, :],
+                dtype=np.float64
+            )
+
+            # Časový průběh.
+            axes[row, 0].plot(time, signal)
+            axes[row, 0].set_title(
+                f"Třída {class_id} – časový průběh"
+            )
+            axes[row, 0].set_xlabel("Čas [ms]")
+            axes[row, 0].set_ylabel("Amplituda")
+            axes[row, 0].grid(True)
+
+            # Průměrné výkonové spektrum třídy.
+            spectra = []
+
+            for idx in class_indices:
+
+                current_signal = np.asarray(
+                    data[idx, ch, :],
+                    dtype=np.float64
+                )
+
+                if not np.all(np.isfinite(current_signal)):
+                    continue
+
+                # Odstranění DC složky pouze pro analýzu spektra.
+                current_signal = (
+                    current_signal - np.mean(current_signal)
+                )
+
+                spectrum = np.abs(
+                    np.fft.rfft(current_signal)
+                ) ** 2
+
+                spectra.append(spectrum)
+
+            if spectra:
+
+                mean_spectrum = np.mean(
+                    spectra,
+                    axis=0
+                )
+
+                axes[row, 1].plot(
+                    frequencies / 1e6,
+                    10 * np.log10(
+                        mean_spectrum + 1e-20
+                    )
+                )
+
+            axes[row, 1].set_title(
+                f"Třída {class_id} – průměrné spektrum"
+            )
+            axes[row, 1].set_xlabel("Frekvence [MHz]")
+            axes[row, 1].set_ylabel("Výkon [dB]")
+            axes[row, 1].grid(True)
+
+        plt.tight_layout()
+
+        fig.savefig(
+            output_path / f"AE{ch + 1}_diagnostika.png",
+            dpi=150
+        )
+
+        plt.close(fig)
+
+    print(
+        f"\nGrafy diagnostiky byly uloženy do: {output_path}"
+    )
