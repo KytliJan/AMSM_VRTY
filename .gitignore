@@ -37,6 +37,7 @@ data/*.pickle
 data/*.npy
 data/*.npz
 data/*.csv
+data/features_*.npy
 
 # =====================================
 # Machine Learning – PyTorch
