@@ -433,3 +433,143 @@ def plot_channel_diagnostics(data, labels, output_dir="graphs/diagnostika"):
     print(
         f"\nGrafy diagnostiky byly uloženy do: {output_path}"
     )
+
+
+
+def analyze_rms_by_class(data, labels, output_dir="graphs/diagnostika"):
+    """
+    Porovná RMS jednotlivých kanálů mezi třídami.
+
+    Odlehlé hodnoty identifikuje pomocí MAD
+    samostatně pro každý kanál.
+
+    Výstupy:
+        - boxplot RMS podle tříd
+        - tabulka statistik podle tříd
+        - CSV soubor s výsledky
+    """
+
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    classes = np.sort(np.unique(labels))
+    number_of_channels = data.shape[1]
+
+    # Výpočet RMS každého vzorku a každého kanálu.
+    rms_values = np.sqrt(
+        np.mean(
+            np.asarray(data, dtype=np.float64) ** 2,
+            axis=2
+        )
+    )
+
+    results = []
+
+    # Vykreslení RMS pro jednotlivé kanály.
+    fig, axes = plt.subplots(
+        2, 2,
+        figsize=(14, 10)
+    )
+
+    axes = axes.flatten()
+
+    for ch in range(number_of_channels):
+
+        channel_rms = rms_values[:, ch]
+
+        # MAD pro celý kanál.
+        median_rms = np.median(channel_rms)
+
+        mad_rms = np.median(
+            np.abs(channel_rms - median_rms)
+        )
+
+        if mad_rms > 0:
+            robust_z = (
+                0.6745 *
+                (channel_rms - median_rms) /
+                mad_rms
+            )
+
+            outlier_mask = np.abs(robust_z) > 3.5
+
+        else:
+            outlier_mask = np.zeros(
+                len(channel_rms),
+                dtype=bool
+            )
+
+        # Boxplot podle tříd.
+        groups = [
+            channel_rms[labels == cls]
+            for cls in classes
+        ]
+
+        axes[ch].boxplot(
+            groups,
+            tick_labels=classes,
+            showfliers=True
+        )
+
+        axes[ch].set_title(
+            f"AE{ch + 1} – RMS podle tříd"
+        )
+
+        axes[ch].set_xlabel("Třída otupení")
+        axes[ch].set_ylabel("RMS")
+        axes[ch].set_yscale("log")
+        axes[ch].grid(True, alpha=0.3)
+
+        # Statistiky jednotlivých tříd.
+        for cls in classes:
+
+            class_mask = labels == cls
+
+            class_rms = channel_rms[class_mask]
+            class_outliers = outlier_mask[class_mask]
+
+            results.append({
+                "channel": f"AE{ch + 1}",
+                "class": cls,
+                "count": len(class_rms),
+                "outliers": int(np.sum(class_outliers)),
+                "outlier_percentage": (
+                    100 * np.mean(class_outliers)
+                ),
+                "RMS_median": np.median(class_rms),
+                "RMS_mean": np.mean(class_rms),
+                "RMS_q95": np.percentile(class_rms, 95),
+                "RMS_max": np.max(class_rms)
+            })
+
+    plt.tight_layout()
+
+    fig.savefig(
+        output_path / "RMS_podle_trid.png",
+        dpi=150
+    )
+
+    plt.close(fig)
+
+    # Výsledná tabulka.
+    results_df = pd.DataFrame(results)
+
+    print("\nRMS A ODLEHLÉ HODNOTY PODLE TŘÍD")
+    print(
+        results_df.to_string(
+            index=False,
+            float_format=lambda x: f"{x:.6f}"
+        )
+    )
+
+    # Uložení výsledků.
+    results_df.to_csv(
+        output_path / "RMS_podle_trid.csv",
+        index=False
+    )
+
+    print(
+        f"\nGraf a tabulka uloženy do: {output_path}"
+    )
+
+    return results_df

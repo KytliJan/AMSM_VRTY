@@ -47,11 +47,12 @@ def set_seed(seed=42):
         torch.cuda.manual_seed_all(seed)
 
 def train_model(
-    train_features,
-    train_labels,
-    val_features,
-    val_labels,
+    X_train,
+    y_train,
+    X_val,
+    y_val,
     input_size=56,
+    number_of_classes=5,
     epochs=100,
     batch_size=128,
     learning_rate=0.001,
@@ -71,24 +72,24 @@ def train_model(
     # Standardizace příznaků
     scaler = StandardScaler()
 
-    train_features = scaler.fit_transform(train_features)
-    val_features = scaler.transform(val_features)
+    X_train = scaler.fit_transform(X_train)
+    X_val = scaler.transform(X_val)
 
     # Převod dat do PyTorch tensorů
     X_train = torch.tensor(
-        train_features, dtype=torch.float32
+        X_train, dtype=torch.float32
     )
 
     y_train = torch.tensor(
-        train_labels, dtype=torch.long
+        y_train, dtype=torch.long
     )
 
     X_val = torch.tensor(
-        val_features, dtype=torch.float32
+        X_val, dtype=torch.float32
     )
 
     y_val = torch.tensor(
-        val_labels, dtype=torch.long
+        y_val, dtype=torch.long
     )
 
     train_dataset = TensorDataset(X_train, y_train)
@@ -100,7 +101,12 @@ def train_model(
     )
 
     # Vytvoření modelu
-    model = MLPClassifier(input_size=input_size).to(device)
+    
+
+    model = MLPClassifier(
+        input_size=input_size,
+        number_of_classes=number_of_classes
+    ).to(device)
 
     criterion = nn.CrossEntropyLoss()
 
@@ -188,7 +194,7 @@ def train_model(
         ).argmax(dim=1).cpu().numpy()
 
     accuracy = accuracy_score(
-        val_labels, predictions
+        y_val, predictions
     )
 
     print("\nVÝSLEDKY NA VALIDAČNÍ MNOŽINĚ")
@@ -197,7 +203,7 @@ def train_model(
     print("\nClassification report:")
     print(
         classification_report(
-            val_labels,
+            y_val,
             predictions,
             digits=4,
             zero_division=0
@@ -207,7 +213,7 @@ def train_model(
     print("Confusion matrix:")
     print(
         confusion_matrix(
-            val_labels,
+            y_val,
             predictions
         )
     )

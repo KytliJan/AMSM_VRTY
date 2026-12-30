@@ -1,0 +1,7 @@
+method,features,accuracy
+F-score,5,0.5122312824314307
+F-score,10,0.5381764269829503
+F-score,15,0.5389177168272795
+Mutual Information,5,0.5218680504077094
+Mutual Information,10,0.5226093402520385
+Mutual Information,15,0.5567086730911787
