@@ -7,7 +7,7 @@ from src.config import (
     EXPECTED_SEGMENTED_FEATURE_COUNT, RANDOM_STATE
 )
 from src.data_loader import load_dataset, split_dataset, print_dataset_info, print_split_info
-from src.experiments import run_b2, run_b3, run_b4
+from src.experiments import run_b2, run_b3, run_b4, run_b5, run_b6, run_b7, run_b8
 from src.feature_selection import rank_features
 from src.signal_analysis import extract_signal_features, extract_segmented_features
 
@@ -93,12 +93,61 @@ def main():
     ranking_for_b2 = ranking.sort_values("F_score", ascending=False)
     run_b2(X_train_mid, y_train_mid, X_val_mid, y_val_mid, ranking_for_b2)
     class_2_f_ranking, _ = run_b3(X_train_mid, y_train_original)
-    run_b4(
-        X_train_mid, y_train_mid, X_val_mid, y_val_mid,
-        ranking["MI_score"].to_numpy(), class_2_f_ranking
-    )
+#    
+#    
+#    run_b4(
+#        X_train_mid, y_train_mid, X_val_mid, y_val_mid,
+#        ranking["MI_score"].to_numpy(), class_2_f_ranking
+#    )
+#
+#
+#    run_b5(
+#        X_train_mid,
+#        y_train_mid,
+#        X_val_mid,
+#        y_val_mid,
+#        ranking["MI_score"].to_numpy(),
+#        class_2_f_ranking,
+#        seed=RANDOM_STATE
+#    )
+#
+#
+#    # B6: Stability comparison of B4-B and B5-D.
+#
+#    run_b6(
+#        X_train_mid,
+#        y_train_mid,
+#        X_val_mid,
+#        y_val_mid,
+#        ranking["MI_score"].to_numpy(),
+#        class_2_f_ranking
+#    )
+#    # test_idx remains separate and is not used for feature/model selection.
 
-    # test_idx remains separate and is not used for feature/model selection.
+
+#        # B7: Hyperparameter screening using the B4-B feature set.
+#    run_b7(
+#        X_train_mid,
+#        y_train_mid,
+#        X_val_mid,
+#        y_val_mid,
+#        ranking["MI_score"].to_numpy(),
+#        class_2_f_ranking
+#    )
+
+
+    # --------------------------------------------------
+    # B8 – ověření stability vybraných hyperparametrů
+    # --------------------------------------------------
+
+    run_b8(
+        X_train_mid,
+        y_train_mid,
+        X_val_mid,
+        y_val_mid,
+        ranking["MI_score"].to_numpy(),
+        class_2_f_ranking
+    )
 
 
 if __name__ == "__main__":
