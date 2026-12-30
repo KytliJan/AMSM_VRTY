@@ -88,7 +88,10 @@ def main():
         DIAGNOSTICS_DIR / "feature_ranking_123.csv", index=False
     )
 
-    run_b2(X_train_mid, y_train_mid, X_val_mid, y_val_mid, ranking)
+    # The original B2 MI ranking was sorted after the F-score ranking.
+    # Keep that ordering so ties in MI retain the same deterministic order.
+    ranking_for_b2 = ranking.sort_values("F_score", ascending=False)
+    run_b2(X_train_mid, y_train_mid, X_val_mid, y_val_mid, ranking_for_b2)
     class_2_f_ranking, _ = run_b3(X_train_mid, y_train_original)
     run_b4(
         X_train_mid, y_train_mid, X_val_mid, y_val_mid,
